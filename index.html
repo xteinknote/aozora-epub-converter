@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>青空文庫 EPUB変換</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem;}
+body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));}
+
+:root {
+--bg: #f5f5f7;
+--panel: #ffffff;
+--ink: #1d1d1f;
+--ink-soft: #6e6e73;
+--ink-faint: #86868b;
+--line: #d2d2d7;
+--accent: #0071e3;
+--accent-ink: #ffffff;
+--accent-tint: rgba(0, 113, 227,.08);
+--accent-strong: #0060c9;
+--danger: #d70015;
+--ok: #008a2e;
+--drop-bg: #f5f5f7;
+--dl-bg: #1d1d1f;
+--dl-ink: #ffffff;
+--shadow: 0 4px 24px rgba(0, 0, 0,.06), 0 12px 48px rgba(0, 0, 0,.05);
+}
+@media (prefers-color-scheme: dark) {
+:root {
+--bg: #000000;
+--panel: #1d1d1f;
+--ink: #f5f5f7;
+--ink-soft: #a1a1a6;
+--ink-faint: #86868b;
+--line: #424245;
+--accent: #2997ff;
+--accent-ink: #ffffff;
+--accent-tint: rgba(41, 151, 255,.14);
+--accent-strong: #66b3ff;
+--danger: #ff6961;
+--ok: #30d158;
+--drop-bg: #161617;
+--dl-bg: #f5f5f7;
+--dl-ink: #1d1d1f;
+--shadow: 0 4px 24px rgba(0,0,0,.4), 0 12px 48px rgba(0,0,0,.35);
+}
+}
+
+* { box-sizing: border-box;}
+html { -webkit-text-size-adjust: 100%;}
+body {
+margin: 0;
+background: var(--bg);
+color: var(--ink);
+font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+font-size: 17px;
+line-height: 1.6;
+-webkit-font-smoothing: antialiased;
+}
+.mincho { font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;}
+
+/* ---------- line-break care ---------- */
+/* Each sentence sits on its own .sline block, so a new line starts
+   after 。. Inside a sentence the text wraps the standard Japanese
+   way — a break may fall between any two characters, so every line
+   fills right up to the edge (no early breaks, no ragged gaps at
+   the right). The one exception is .nb: a short compound noun that
+   must never be split across lines (テキストファイル, 文字サイズ,
+   ...). Step 3's paragraph deliberately uses no .nb at all: its
+   long units (E Inkリーダー, スマホ・タブレット) forced early
+   breaks and wide right-side gaps at phone width, so it wraps
+   fully naturally instead. line-break: strict keeps the kinsoku
+   rules. */
+body { line-break: strict;}
+.sline { display: block;}
+.nb { white-space: nowrap;}
+.hero h1, section.info > h2 { text-wrap: balance;}
+
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 22px;}
+
+/* ---------- hero ---------- */
+.hero { padding: 88px 0 64px; text-align: center;}
+.hero h1 {
+font-weight: 700;
+font-size: clamp(38px, 7vw, 64px);
+line-height: 1.18;
+letter-spacing: -0.02em;
+margin: 0 0 20px;
+}
+.hero h1 .accent {
+background: linear-gradient(92deg, #0090ff 0%, #7d4aff 100%);
+-webkit-background-clip: text;
+background-clip: text;
+color: transparent;
+}
+.hero p.lead { margin: 0 auto; max-width: 640px; color: var(--ink-soft); font-size: 19px; line-height: 1.65;}
+.hero .formats { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;}
+.hero .formats span {
+font-size: 13px; color: var(--ink-soft);
+border-radius: 999px; padding: 5px 14px;
+background: var(--accent-tint);
+}
+
+.book-demo {
+margin: 52px auto 0; max-width: 600px;
+background: var(--panel);
+border-radius: 24px;
+box-shadow: var(--shadow);
+padding: 30px 30px 20px;
+text-align: left;
+overflow: hidden;
+}
+.book-demo .demo-text {
+writing-mode: vertical-rl;
+width: 100%; max-width: 100%;
+height: 236px; overflow: hidden;
+font-size: 17px; line-height: 2.05; letter-spacing:.04em;
+color: var(--ink);
+}
+.book-demo .demo-text p { margin: 0; text-indent: 1em;}
+.book-demo .demo-text rt { font-size:.45em;}
+.book-demo figcaption {
+margin-top: 16px; text-align: center;
+font-size: 12.5px; color: var(--ink-faint);
+}
+
+/* ---------- panel ---------- */
+.panel {
+background: var(--panel);
+border-radius: 28px;
+box-shadow: var(--shadow);
+padding: 38px;
+margin-bottom: 72px;
+}
+@media (max-width: 620px) {.panel { padding: 26px 20px;}}
+.panel h2 {
+font-size: 28px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 6px;
+}
+.panel .sub { color: var(--ink-soft); font-size: 15px; margin: 0 0 22px;}
+
+.drop {
+border: 1.5px dashed var(--line);
+background: var(--drop-bg);
+border-radius: 20px;
+padding: 38px 18px;
+text-align: center;
+cursor: pointer;
+transition: background.15s ease, border-color.15s ease;
+}
+.drop:hover,.drop:focus-visible { border-color: var(--accent); outline: none;}
+.drop.dragging { border-color: var(--accent); border-style: solid; background: var(--accent-tint);}
+.drop .drop-icon { color: var(--accent); display: block; margin: 0 auto 12px;}
+.drop .big { font-size: 18px; font-weight: 600; margin: 0 0 4px;}
+.drop .small { color: var(--ink-soft); font-size: 14px; margin: 0;}
+.drop input { display: none;}
+
+.btn {
+appearance: none; border: 1px solid var(--line);
+background: var(--panel); color: var(--accent);
+font: inherit; font-size: 15px; font-weight: 400;
+border-radius: 980px; padding: 8px 22px; cursor: pointer;
+display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+text-decoration: none;
+transition: background.15s ease, border-color.15s ease;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent-strong);}
+.btn.primary {
+background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+font-weight: 500; font-size: 17px; padding: 12px 32px;
+}
+.btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink);}
+.btn.primary:disabled { opacity:.45; cursor: not-allowed;}
+.btn.download { background: var(--dl-bg); border-color: var(--dl-bg); color: var(--dl-ink); font-weight: 500; font-size: 16px; padding: 12px 28px;}
+.btn.download:hover { color: var(--dl-ink); opacity:.88;}
+
+.fileinfo {
+display: none; margin-top: 18px; padding: 14px 18px;
+border-radius: 14px;
+font-size: 14.5px; background: var(--drop-bg);
+}
+.fileinfo.show { display: block;}
+.fileinfo .fname { font-weight: 600; word-break: break-all;}
+.fileinfo .fmeta { color: var(--ink-soft); font-size: 13.5px;}
+
+.msg { display: none; margin-top: 16px; font-size: 14.5px; border-radius: 14px; padding: 12px 16px;}
+.msg.show { display: block;}
+.msg.error { color: var(--danger); border: 1px solid var(--danger);}
+.msg.ok { color: var(--ok); border: 1px solid var(--ok);}
+
+.settings { display: none; margin-top: 30px;}
+.settings.show { display: block;}
+.settings h3 {
+font-size: 14px; letter-spacing:.04em; color: var(--ink-faint);
+margin: 0 0 16px; font-weight: 600;
+}
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px;}
+@media (max-width: 620px) {.settings-grid { grid-template-columns: 1fr;}}
+.field { display: block;}
+.field > span { display: block; font-size: 14px; color: var(--ink-soft); margin-bottom: 8px;}
+.field input,.field select {
+width: 100%; font: inherit; font-size: 16px; color: var(--ink);
+background: var(--panel); border: 1px solid var(--line);
+border-radius: 14px; padding: 10px 14px; min-height: 3rem;
+}
+.field input:focus,.field select:focus { border-color: var(--accent); outline: none;}
+.field .hint { display: block; font-size: 12.5px; color: var(--ink-faint); line-height: 1.55; margin-top: 7px;}
+.cover-block { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 22px;}
+.cover-block .field > span { font-weight: 600; color: var(--ink); font-size: 15px;}
+.cover-layout { display: flex; gap: 20px; align-items: flex-start; margin-top: 14px;}
+@media (max-width: 520px) { .cover-layout { flex-direction: column; align-items: center; text-align: center; } }
+.cover-preview-box {
+width: 148px; flex: 0 0 148px; aspect-ratio: 2/3;
+background: #fbfaf7; border: 1px solid var(--line); border-radius: 6px;
+overflow: hidden; display: flex; align-items: center; justify-content: center;
+box-shadow: 0 6px 20px rgba(0,0,0,.08);
+}
+.cover-preview-box canvas, .cover-preview-box img { width: 100%; height: 100%; object-fit: cover; display: block;}
+.cover-preview-box .cover-empty { font-size: 12.5px; color: var(--ink-faint); padding: 12px; text-align: center; line-height: 1.5;}
+.cover-side { flex: 1; min-width: 0;}
+.cover-side p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.65; color: var(--ink-soft);}
+.cover-upload-btn { margin-top: 4px;}
+.cover-file-name { font-size: 13px; color: var(--ink-soft); margin-top: 8px; word-break: break-all;}
+.ruby-note {
+margin: 20px 0 0; padding: 14px 18px;
+background: var(--accent-tint); border-radius: 14px;
+font-size: 13.5px; line-height: 1.65; color: var(--ink-soft);
+}
+.ruby-note strong { color: var(--ink); font-weight: 600;}
+
+.preview-wrap { display: none; margin-top: 30px;}
+.preview-wrap.show { display: block;}
+.preview-wrap h3 {
+font-size: 13px; letter-spacing:.06em; color: var(--ink-faint);
+margin: 0 0 14px; font-weight: 600;
+}
+/* width: 100% is load-bearing in vertical mode: with writing-mode:
+   vertical-rl the box's width is its block size, so width: auto sizes
+   it to the content — every column side by side — and the box grows
+   far past the panel, pushing the opening columns (the right end)
+   off-screen. The hero demo avoids this by setting width: 100%. */
+.preview {
+border-radius: 18px;
+width: 100%; max-width: 100%;
+height: 320px; overflow: auto; padding: 24px;
+font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+background: var(--drop-bg);
+line-height: 1.8;
+}
+.preview.vertical { writing-mode: vertical-rl;}
+.preview.horizontal { writing-mode: horizontal-tb;}
+/* No line-height on p: the paragraphs must inherit the value
+   renderPreview() sets inline on .preview from the 行間 setting.
+   A fixed line-height here overrides that inheritance, so changing
+   行間 never moved the preview (font size worked only because p
+   has no fixed font-size). */
+.preview p { margin: 0; text-indent: 1em;}
+.preview h2,.preview h3,.preview h4 { margin: 0 0 0 1em; text-indent: 0;}
+.preview rt { font-size:.45em;}
+.preview .boten { text-emphasis: filled sesame; -webkit-text-emphasis: filled sesame;}
+.preview .pagebreak-note { color: var(--ink-faint); font-size: 12px; text-indent: 0;}
+
+.actions { display: none; margin-top: 30px; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: center;}
+.actions.show { display: flex;}
+.actions .note { font-size: 13.5px; color: var(--ink-soft);}
+
+/* ---------- sections ---------- */
+section.info { margin-bottom: 72px;}
+section.info > h2 {
+font-size: clamp(28px, 4.6vw, 36px); font-weight: 700;
+letter-spacing: -0.015em;
+margin: 0 0 28px; text-align: center;
+}
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;}
+/* The 22px step headings need about 220px of card content width to
+   stay on one line. Below a 1024px viewport the three columns are
+   narrower than that and the headings wrapped mid-word
+   (テキストを用 / 意する), so the cards stack full-width instead;
+   three columns return only once every heading fits on one line. */
+@media (max-width: 1024px) {.steps { grid-template-columns: 1fr;}}
+.step {
+background: var(--panel);
+border-radius: 24px;
+box-shadow: var(--shadow);
+padding: 30px 26px;
+}
+.step .num {
+font-weight: 700; letter-spacing: -0.02em;
+color: var(--accent); line-height: 1;
+}
+.step h3 { font-size: 22px; font-weight: 600; margin: 0 0 10px; display: flex; align-items: baseline; gap: 10px; line-height: 1.35; word-break: keep-all;}
+.step p { margin: 0; font-size: 15px; color: var(--ink-soft);}
+a { color: var(--accent); text-decoration: none;}
+a:hover { color: var(--accent-strong); text-decoration: underline;}
+
+.notation {
+display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+font-size: 15px; margin: 0; padding: 0; list-style: none;
+}
+@media (max-width: 620px) {.notation { grid-template-columns: 1fr;}}
+.notation li {
+background: var(--panel); border-radius: 18px; box-shadow: var(--shadow);
+padding: 16px 20px;
+}
+.notation code {
+font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px;
+background: var(--accent-tint); border-radius: 6px; padding: 1px 7px;
+white-space: nowrap;
+}
+.fineprint { font-size: 13.5px; color: var(--ink-soft); text-align: center; max-width: 680px; margin: 22px auto 0;}
+.aozora-link { margin: -10px 0 24px; font-size: 15px;}
+.aozora-link a { font-weight: 500;}
+footer { border-top: 1px solid var(--line); padding: 24px 0 34px; font-size: 12.5px; color: var(--ink-faint); text-align: center;}
+footer p { margin: 0 auto; max-width: 680px;}
+footer .copyright { margin-top: 14px; font-size: 13px; color: var(--ink-soft);}
+footer .copyright a { color: var(--ink-soft); font-weight: 600;}
+footer .copyright a:hover { color: var(--accent-strong);}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+<h1>青空文庫のテキストを、<br /><span class="accent">EPUB</span>に変換する。</h1>
+<p class="lead"><span class="sline">青空文庫の<span class="nb">テキストファイル</span>を<span class="nb">アップロード</span>するだけで、縦書きのEPUBを作成します。</span><span class="sline"><span class="nb">電子書籍リーダー</span>やXteinkなどの<span class="nb">E Ink</span>端末で、紙の本のように読めます。</span></p>
+
+<div class="formats" aria-label="対応形式">
+<span>.txt /.zip 対応</span>
+<span>Shift_JIS 自動判定</span>
+<span>ルビ対応</span>
+<span>インストール不要</span>
+</div>
+<figure class="book-demo" aria-label="変換後の表示イメージ">
+<div class="demo-text mincho" aria-hidden="true">
+<p>メロスは激怒した。必ず、かの<ruby>邪智暴虐<rt>じゃちぼうぎゃく</rt></ruby>の王を除かなければならぬと決意した。メロスには政治がわからぬ。メロスは、村の牧人である。笛を吹き、羊と遊んで暮して来た。けれども邪悪に対しては、人一倍に敏感であった。きょう未明メロスは村を出発し、野を越え山越え、十里はなれた此のシラクスの市にやって来た。</p>
+</div>
+<figcaption>『走れメロス』太宰治 ― 変換後のイメージ</figcaption>
+</figure>
+</header>
+
+<main>
+<div class="panel" id="converter">
+<h2>変換する</h2>
+<p class="sub">青空文庫で配布されている「<span class="nb">テキストファイル</span>」の.txt、またはZIPのまま読み込めます。</p>
+<p class="aozora-link"><a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文庫で作品を探す ›</a></p>
+
+<div class="drop" id="drop" role="button" tabindex="0" aria-label="テキストファイルを選ぶ">
+<svg class="drop-icon" width="46" height="46" viewBox="0 0 46 46" fill="none" aria-hidden="true"><circle cx="23" cy="23" r="21.5" stroke="currentColor" stroke-width="1.5" opacity=".45"/><path d="M23 31.5v-17m0 0l-6.5 6.5M23 14.5l6.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p class="big">ファイルをここにドロップ</p>
+<p class="small">またはクリックして選択（.txt /.zip）</p>
+<input type="file" id="fileInput" accept=".txt,.zip,text/plain,application/zip" />
+</div>
+
+<div class="fileinfo" id="fileInfo" aria-live="polite"></div>
+<div class="msg" id="msg" role="status"></div>
+
+<div class="settings" id="settings">
+<h3>書誌情報と設定</h3>
+<div class="settings-grid">
+<label class="field"><span>タイトル</span><input type="text" id="titleInput" autocomplete="off" /></label>
+<label class="field"><span>著者</span><input type="text" id="authorInput" autocomplete="off" /></label>
+<label class="field"><span>ルビ</span><select id="rubySelect">
+<option value="1" selected>つける（元のテキストのルビを使用）</option>
+<option value="0">つけない（すべて削除）</option>
+</select></label>
+<label class="field"><span>組方向</span><select id="directionSelect">
+<option value="vertical" selected>縦書き</option>
+<option value="horizontal">横書き</option>
+</select></label>
+<label class="field"><span>文字サイズ</span><select id="fontSizeSelect">
+<option value="100" selected>標準</option>
+<option value="112">大きめ</option>
+<option value="125">特大</option>
+</select></label>
+<label class="field"><span>行間</span><select id="lineHeightSelect">
+<option value="1.8" selected>標準</option>
+<option value="2">広め</option>
+<option value="2.2">いちばん広く</option>
+</select></label>
+</div>
+<div class="cover-block">
+<label class="field"><span>表紙</span><select id="coverSelect">
+<option value="auto" selected>自動で作る（タイトル・著者名）</option>
+<option value="upload">画像をアップロードする</option>
+<option value="none">表紙なし</option>
+</select></label>
+<div class="cover-layout" id="coverLayout">
+<div class="cover-preview-box" id="coverPreviewBox">
+<canvas id="coverCanvas" width="296" height="444" aria-label="自動生成される表紙のプレビュー"></canvas>
+<img id="coverUploadPreview" alt="アップロードした表紙画像のプレビュー" style="display:none;" />
+<span class="cover-empty" id="coverEmpty" style="display:none;">画像を選ぶと<br />ここに表示されます</span>
+</div>
+<div class="cover-side">
+<div id="coverAutoDesc">
+<p>シンプルな固定デザインで、毎回同じレイアウトの表紙を自動で作ります。タイトルと著者名は上の入力内容がそのまま入ります。入力を変えるとプレビューも変わります。</p>
+</div>
+<div id="coverUploadDesc" style="display:none;">
+<p>お持ちの画像を表紙にします。縦長の画像（2：3くらい）がおすすめです。JPG / PNG / WebP を選べます（EPUBには、端末で表示しやすいようJPEGに変換して入れます）。</p>
+<button class="btn cover-upload-btn" id="coverUploadBtn" type="button">表紙画像を選ぶ</button>
+<input type="file" id="coverFileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" style="display:none;" />
+<div class="cover-file-name" id="coverFileName"></div>
+</div>
+<div id="coverNoneDesc" style="display:none;">
+<p>表紙画像は付けず、タイトルページから始まるEPUBを作成します。</p>
+</div>
+</div>
+</div>
+</div>
+<p class="ruby-note"><strong>ルビについて：</strong>ルビは元のテキストについているものを使います（ルビのない言葉へ新たにつけることはできません）。ふりがなとして表示されるかは読む端末側の対応によります。Xteinkでは<span class="nb">XT Licorice</span>（X4 Pro / Classic）がルビ表示に対応しています。X3・初代X4の純正ファームでは、読みは本文の中に平文で表示されます。</p>
+<p class="ruby-note"><strong>組方向について：</strong>選んだ組方向（縦書き／横書き）はEPUBファイルの中に明記されます。ただし、読む端末やアプリに組方向の設定がある場合は、そちらが優先されてこの設定どおりに表示されないことがあります。横書きで作ったのに縦書きで開く場合は、端末側の組方向の設定も合わせて確認してください。</p>
+</div>
+
+<div class="preview-wrap" id="previewWrap">
+<h3>プレビュー（冒頭）</h3>
+<div class="preview" id="preview"></div>
+</div>
+
+<div class="actions" id="actions">
+<button class="btn primary" id="convertBtn" type="button">EPUBを作成する</button>
+<a class="btn download" id="downloadBtn" href="#" download style="display:none;">EPUBをダウンロード</a>
+<span class="note" id="dlNote"></span>
+</div>
+</div>
+
+<section class="info">
+<h2>使い方</h2>
+<div class="steps">
+<div class="step">
+<h3><span class="num">1</span>テキストを用意する</h3>
+<p><span class="sline">青空文庫の<span class="nb">作品ページ</span>から「<span class="nb">テキストファイル</span>」を<span class="nb">ダウンロード</span>します。</span><span class="sline">ZIPのままでも読み込めます。</span></p>
+</div>
+<div class="step">
+<h3><span class="num">2</span>ここで変換する</h3>
+<p><span class="sline">ファイルを<span class="nb">アップロード</span>し、<span class="nb">タイトル</span>と著者を<span class="nb">確認</span>します。</span><span class="sline">表紙はタイトル・著者名から自動で作るか、画像を<span class="nb">アップロード</span>して選べます。</span><span class="sline">ルビをつけるかどうかや縦書き・横書き、<span class="nb">文字サイズ</span>は好みに合わせて選べます。</span></p>
+</div>
+<div class="step">
+<h3><span class="num">3</span>端末で読む</h3>
+<p>ダウンロードしたEPUBを、XteinkなどのE Inkリーダーや、スマホ・タブレットの読書アプリに送って開きます。</p>
+</div>
+</div>
+</section>
+
+</main>
+
+<footer>
+<p><span class="sline">変換はすべてこのページ（<span class="nb">ブラウザ</span>）の中で行われ、<span class="nb">アップロード</span>したファイルが外部に送信されることはありません。</span><span class="sline"><a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文庫</a>の作品は各作品の利用条件に従ってご利用ください。</span></p>
+<p class="copyright">© <a href="https://note.com/xteinknote" target="_blank" rel="noopener">Xteink Note</a></p>
+</footer>
+</div>
+
+<script>
+'use strict';
+
+/* ================= state ================= */
+var state = {
+raw: '', // decoded aozora text
+sourceName: '',
+parsed: null, // { title, author, chapters:[{label, html}], charCount}
+coverBlob: null,
+coverExt: 'jpg',
+coverMime: 'image/jpeg',
+coverUrl: null
+};
+
+var $ = function (id) { return document.getElementById(id);};
+var dropEl = $('drop'), fileInput = $('fileInput'), msgEl = $('msg');
+
+function showMsg(text, kind) {
+msgEl.textContent = text;
+msgEl.className = 'msg show ' + (kind || '');
+}
+function clearMsg() { msgEl.textContent = ''; msgEl.className = 'msg';}
+
+/* ================= decoding ================= */
+function decodeText(buf) {
+var u8 = new Uint8Array(buf);
+if (u8.length >= 3 && u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF) {
+return new TextDecoder('utf-8').decode(buf);
+}
+try {
+return new TextDecoder('utf-8', { fatal: true}).decode(buf);
+} catch (e) {
+return new TextDecoder('shift-jis').decode(buf);
+}
+}
+
+/* ================= aozora parsing ================= */
+function escHtml(s) {
+return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Inline conversion: one raw line -> HTML fragment
+function inlineHtml(rawLine, keepRuby) {
+var s = rawLine;
+var gaiji = [];
+
+// Heading annotations are handled by headingLevel(); strip them first
+// so they are not mistaken for gaiji notes below.
+s = s.replace(/［＃「[^」]*」は(大|中|小)見出し］/g, '');
+
+// Gaiji notes: ［＃「X」、...］ -> X (stash to survive escaping)
+s = s.replace(/［＃「([^」]{1,6})」、[^\］]*］/g, function (m, ch) {
+gaiji.push(ch);
+return '\u0001' + (gaiji.length - 1) + '\u0002';
+});
+
+// Boten / emphasis: ［＃「...」に傍点］ wraps the preceding occurrence
+var botenRe = /［＃「([^」]+)」に傍点］/;
+var guard = 0;
+var m;
+while ((m = botenRe.exec(s))!== null && guard++ < 50) {
+var quoted = m[1];
+var idx = s.lastIndexOf(quoted, m.index);
+if (idx < 0) { s = s.slice(0, m.index) + s.slice(m.index + m[0].length); continue;}
+s = s.slice(0, idx) + '\u0003' + quoted + '\u0004' +
+s.slice(idx + quoted.length, m.index) +
+s.slice(m.index + m[0].length);
+}
+// Underline notes: ［＃「...」に傍線］
+var senRe = /［＃「([^」]+)」に傍線］/;
+guard = 0;
+while ((m = senRe.exec(s))!== null && guard++ < 50) {
+var q2 = m[1];
+var i2 = s.lastIndexOf(q2, m.index);
+if (i2 < 0) { s = s.slice(0, m.index) + s.slice(m.index + m[0].length); continue;}
+s = s.slice(0, i2) + '\u0005' + q2 + '\u0006' +
+s.slice(i2 + q2.length, m.index) +
+s.slice(m.index + m[0].length);
+}
+
+// Drop every remaining annotation
+s = s.replace(/［＃[^\］]*］/g, '');
+
+s = escHtml(s);
+
+// Ruby: explicit ｜base《ruby》
+s = s.replace(/[｜|]([^｜|《》]+)《([^》]+)》/g, function (mm, base, ruby) {
+return keepRuby? '<ruby>' + base + '<rt>' + ruby + '</rt></ruby>': base;
+});
+// Ruby: implicit — ruby applies to the run of kanji right before 《
+s = s.replace(/([一-鿿々〆ヵヶゝゞ]+)《([^》]+)》/g, function (mm, base, ruby) {
+return keepRuby? '<ruby>' + base + '<rt>' + ruby + '</rt></ruby>': base;
+});
+// Any leftover ruby markers
+s = s.replace(/《[^》]*》/g, '').replace(/[《》]/g, '');
+
+// Restore emphasis + gaiji
+s = s.replace(/\u0003/g, '<em class="boten">').replace(/\u0004/g, '</em>');
+s = s.replace(/\u0005/g, '<span class="bosen">').replace(/\u0006/g, '</span>');
+s = s.replace(/\u0001(\d+)\u0002/g, function (mm, n) { return escHtml(gaiji[Number(n)] || '');});
+return s;
+}
+
+function headingLevel(rawLine) {
+if (/は大見出し/.test(rawLine)) return 2;
+if (/は中見出し/.test(rawLine)) return 3;
+if (/は小見出し/.test(rawLine)) return 4;
+return 0;
+}
+
+function stripTags(html) {
+var d = document.createElement('div');
+d.innerHTML = html;
+return (d.textContent || '').trim();
+}
+
+// A block of lines (one chapter segment) -> HTML
+function segmentHtml(segText, keepRuby) {
+var lines = segText.split('\n');
+var blocks = [];
+var para = [];
+function flush() {
+if (para.length) {
+blocks.push('<p>' + para.join('') + '</p>');
+para = [];
+}
+}
+lines.forEach(function (line) {
+var trimmed = line.replace(/^\s+|\s+$/g, '');
+if (trimmed === '') { flush(); return;}
+var lvl = headingLevel(line);
+var html = inlineHtml(line, keepRuby);
+if (lvl > 0 && stripTags(html)!== '') {
+flush();
+blocks.push('<h' + lvl + '>' + html + '</h' + lvl + '>');
+} else if (html.trim()!== '') {
+para.push(html);
+}
+});
+flush();
+return blocks.join('\n');
+}
+
+function isRuleLine(line) {
+return /^-{10,}\s*$/.test(line.replace(/^\s+|\s+$/g, ''));
+}
+
+function parseAozora(raw, keepRuby) {
+var t = raw.replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '');
+var lines = t.split('\n');
+// Title = first meaningful line, author = second
+var title = '', author = '', bodyStart = 0;
+var picked = [];
+for (var i = 0; i < lines.length && picked.length < 2; i++) {
+var lt = lines[i].replace(/^\s+|\s+$/g, '');
+if (lt === '' || lt.indexOf('［＃') === 0) continue;
+picked.push({ text: lt.replace(/［＃[^\］]*］/g, ''), index: i});
+}
+if (picked.length > 0) {
+title = picked[0].text;
+bodyStart = picked[0].index + 1;
+}
+if (picked.length > 1) {
+var cand = picked[1].text;
+if (cand.length <= 30 &&!/[。．！？]$/.test(cand)) {
+author = cand;
+bodyStart = picked[1].index + 1;
+}
+}
+
+// Skip the header legend block: Aozora files put the
+// 【テキスト中に現れる記号について】 notes between two long
+// rule lines right after the title/author, before the body.
+// (An earlier version cut the text at the first rule line it
+// found, which discarded the whole body and left the preview
+// showing only （本文が見つかりませんでした）.)
+for (var s = bodyStart; s < Math.min(lines.length, bodyStart + 8); s++) {
+if (!isRuleLine(lines[s])) continue;
+for (var e = s + 1; e < Math.min(lines.length, s + 60); e++) {
+if (!isRuleLine(lines[e])) continue;
+if (lines.slice(s + 1, e).join('\n').indexOf('テキスト中に現れる記号について') >= 0) {
+bodyStart = e + 1;
+}
+break;
+}
+break;
+}
+
+// Cut the trailing colophon: the body ends at ［＃本文終わり］,
+// at a 底本 line, or at a rule line directly followed by 底本.
+var bodyEnd = lines.length;
+for (var i = bodyStart; i < lines.length; i++) {
+var lt2 = lines[i].replace(/^\s+|\s+$/g, '');
+if (lt2 === '［＃本文終わり］') { bodyEnd = i; break;}
+if (/^底本[：:]/.test(lt2)) {
+bodyEnd = (i > bodyStart && isRuleLine(lines[i - 1]))? i - 1: i;
+break;
+}
+if (isRuleLine(lines[i])) {
+var hit = false;
+for (var j = i + 1; j < Math.min(lines.length, i + 6); j++) {
+if (/^底本[：:]/.test(lines[j].replace(/^\s+|\s+$/g, ''))) { hit = true; break;}
+}
+if (hit) { bodyEnd = i; break;}
+}
+}
+
+var body = lines.slice(bodyStart, bodyEnd).join('\n');
+var segments = body.split(/［＃改ページ］/);
+var chapters = [];
+segments.forEach(function (seg) {
+var html = segmentHtml(seg, keepRuby);
+if (stripTags(html) === '') return;
+var hm = html.match(/<h[234]>([\s\S]*?)<\/h[234]>/);
+var label = hm? stripTags(hm[1]): '';
+chapters.push({ label: label, html: html});
+});
+if (chapters.length === 0) chapters.push({ label: '', html: '<p>（本文が見つかりませんでした）</p>'});
+chapters.forEach(function (c, i) { if (!c.label) c.label = '本文' + (chapters.length > 1? '（' + (i + 1) + '）': '');});
+
+var charCount = stripTags(chapters.map(function (c) { return c.html;}).join('')).length;
+return { title: title, author: author, chapters: chapters, charCount: charCount};
+}
+
+/* ================= cover ================= */
+// Fixed, intentionally simple cover design: same layout, same
+// colours and same type every time — only the title and author
+// change. Paper-white ground, one thin frame, centred Mincho
+// title, a short rule, then the author name. Nothing else.
+function wrapCoverLines(ctx, text, maxWidth) {
+var lines = [];
+var cur = '';
+for (var i = 0; i < text.length; i++) {
+var ch = text.charAt(i);
+if (ch === '\n') { if (cur) lines.push(cur); cur = ''; continue; }
+var test = cur + ch;
+if (cur && ctx.measureText(test).width > maxWidth) { lines.push(cur); cur = ch; }
+else cur = test;
+}
+if (cur) lines.push(cur);
+return lines.length ? lines : [''];
+}
+function drawCover(ctx, W, H, title, author) {
+var s = W / 800;
+title = (title || '').replace(/^\s+|\s+$/g, '') || '無題';
+author = (author || '').replace(/^\s+|\s+$/g, '');
+ctx.fillStyle = '#fcfbf7';
+ctx.fillRect(0, 0, W, H);
+ctx.strokeStyle = '#1d1d1f';
+ctx.lineWidth = Math.max(1.2, 2.2 * s);
+ctx.strokeRect(36 * s, 36 * s, W - 72 * s, H - 72 * s);
+ctx.globalAlpha = 0.45;
+ctx.lineWidth = Math.max(0.6, 0.9 * s);
+ctx.strokeRect(46 * s, 46 * s, W - 92 * s, H - 92 * s);
+ctx.globalAlpha = 1;
+ctx.fillStyle = '#1d1d1f';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+var size = title.length <= 4 ? 96 * s : title.length <= 8 ? 82 * s : title.length <= 14 ? 68 * s : 56 * s;
+function setFont(sz) { ctx.font = '700 ' + sz + 'px "Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif'; }
+setFont(size);
+var lines = wrapCoverLines(ctx, title, W * 0.70);
+while (lines.length > 4 && size > 34 * s) { size -= 6 * s; setFont(size); lines = wrapCoverLines(ctx, title, W * 0.70); }
+var lh = size * 1.5;
+var total = lines.length * lh;
+var startY = H * 0.40 - total / 2;
+for (var i = 0; i < lines.length; i++) {
+ctx.fillText(lines[i], W / 2, startY + lh * i + lh / 2);
+}
+if (author) {
+var divY = startY + total + 52 * s;
+ctx.strokeStyle = '#1d1d1f';
+ctx.lineWidth = Math.max(1, 1.8 * s);
+ctx.beginPath(); ctx.moveTo(W / 2 - 28 * s, divY); ctx.lineTo(W / 2 + 28 * s, divY); ctx.stroke();
+ctx.font = '500 ' + (38 * s) + 'px "Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif';
+ctx.fillStyle = '#1d1d1f';
+// Shrink a long author name to fit the frame
+var aSize = 38 * s;
+while (ctx.measureText(author).width > W * 0.70 && aSize > 20 * s) { aSize -= 2 * s; ctx.font = '500 ' + aSize + 'px "Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif'; }
+ctx.fillText(author, W / 2, divY + 56 * s);
+}
+}
+function generateAutoCoverBlob(title, author) {
+return new Promise(function (resolve, reject) {
+var c = document.createElement('canvas');
+c.width = 800; c.height = 1200;
+var ctx = c.getContext('2d');
+drawCover(ctx, 800, 1200, title, author);
+if (c.toBlob) c.toBlob(function (b) { b ? resolve(b) : reject(new Error('表紙の生成に失敗しました')); }, 'image/jpeg', 0.92);
+else { try { resolve(dataURLtoBlob(c.toDataURL('image/jpeg', 0.92))); } catch (e) { reject(e); } }
+});
+}
+function dataURLtoBlob(url) {
+var parts = url.split(',');
+var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+var bin = atob(parts[1]);
+var arr = new Uint8Array(bin.length);
+for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+return new Blob([arr], { type: mime });
+}
+function updateCoverPreview() {
+var modeEl = $('coverSelect');
+if (!modeEl) return;
+var mode = modeEl.value;
+var canvas = $('coverCanvas'), img = $('coverUploadPreview'), empty = $('coverEmpty'), box = $('coverPreviewBox');
+$('coverAutoDesc').style.display = mode === 'auto' ? '' : 'none';
+$('coverUploadDesc').style.display = mode === 'upload' ? '' : 'none';
+$('coverNoneDesc').style.display = mode === 'none' ? '' : 'none';
+box.style.display = mode === 'none' ? 'none' : 'flex';
+if (mode === 'auto') {
+canvas.style.display = 'block'; img.style.display = 'none'; empty.style.display = 'none';
+var t = $('titleInput').value || (state.parsed && state.parsed.title) || '';
+var a = $('authorInput').value || (state.parsed && state.parsed.author) || '';
+drawCover(canvas.getContext('2d'), canvas.width, canvas.height, t, a);
+} else if (mode === 'upload') {
+canvas.style.display = 'none';
+if (state.coverUrl) { img.src = state.coverUrl; img.style.display = 'block'; empty.style.display = 'none'; }
+else { img.style.display = 'none'; empty.style.display = 'block'; }
+}
+}
+
+/* ================= epub building ================= */
+function uuid() {
+if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+var r = Math.random() * 16 | 0, v = c === 'x'? r: (r & 0x3 | 0x8);
+return v.toString(16);
+});
+}
+
+function chapterXhtml(title, bodyHtml, vertical) {
+// The writing mode is repeated as an inline style on <body>: some
+// reading systems never evaluate the stylesheet's selectors, and
+// the inline declaration is the one channel they all see.
+var wm = vertical? 'vertical-rl': 'horizontal-tb';
+return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+'<!DOCTYPE html>\n' +
+'<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ja" lang="ja" class="' + (vertical? 'vertical': 'horizontal') + '">\n' +
+'<head><title>' + escHtml(title) + '</title>' +
+'<link rel="stylesheet" type="text/css" href="style.css" /></head>\n' +
+'<body style="writing-mode: ' + wm + '; -epub-writing-mode: ' + wm + ';">\n' + bodyHtml + '\n</body>\n</html>\n';
+}
+
+function epubCss(opts) {
+// Declare the writing mode UNCONDITIONALLY on html and body. The
+// direction is known when the EPUB is generated, so there is no
+// reason to gate the declaration behind a class selector
+// (html.horizontal body { ... }): a reading system whose CSS
+// engine does not match that selector — or that only reads the
+// plain body rule — then sees no writing-mode at all and falls
+// back to its own default, which for Japanese books is usually
+// vertical. That is why choosing 横書き still opened vertically.
+// The mode is stated three times so at least one channel reaches
+// every reader: this stylesheet, the inline style chapterXhtml()
+// puts on <body>, and the OPF metadata in buildEpub() — whose
+// primary-writing-mode must use the EPUB vocabulary
+// (horizontal-lr / vertical-rl), NOT the CSS value horizontal-tb:
+// an unrecognised value there is ignored the same way.
+var wm = opts.vertical? 'vertical-rl': 'horizontal-tb';
+return '@charset "utf-8";\n' +
+'html { writing-mode: ' + wm + '; -epub-writing-mode: ' + wm + ';}\n' +
+'body { writing-mode: ' + wm + '; -epub-writing-mode: ' + wm + ';' +
+' font-family: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "YuMincho", "Yu Mincho", "MS PMincho", serif;' +
+' font-size: ' + opts.fontSize + '%; line-height: ' + opts.lineHeight + '; margin: 5%;}\n' +
+'p { margin: 0; text-indent: 1em;}\n' +
+'h1 { font-size: 1.6em; line-height: 1.5; margin: 0 0 1em;}\n' +
+(opts.vertical
+? 'h2 { font-size: 1.35em; margin: 0 0 0 1.2em;}\n' +
+'h3 { font-size: 1.18em; margin: 0 0 0 1em;}\n' +
+'h4 { font-size: 1.05em; margin: 0 0 0.8em;}\n'
+: 'h2 { font-size: 1.35em; margin: 1em 0 0.6em;}\n' +
+'h3 { font-size: 1.18em; margin: 1em 0 0.5em;}\n' +
+'h4 { font-size: 1.05em; margin: 0.9em 0 0.5em;}\n') +
+'.titlepage { text-align: center;}\n' +
+'.titlepage h1 { margin-top: 2em;}\n' +
+'.titlepage.author { font-size: 1.1em; text-indent: 0;}\n' +
+'ruby rt { font-size:.45em;}\n' +
+'.boten { text-emphasis: filled sesame; -epub-text-emphasis: filled sesame; font-style: normal;}\n' +
+'.bosen { text-decoration: underline;}\n';
+}
+
+function buildEpub(parsed, opts, cover) {
+var zip = new JSZip();
+zip.file('mimetype', 'application/epub+zip', { compression: 'STORE'});
+zip.folder('META-INF').file('container.xml',
+'<?xml version="1.0" encoding="UTF-8"?>\n' +
+'<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">\n' +
+'<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml" /></rootfiles>\n</container>\n');
+
+var oebps = zip.folder('OEBPS');
+oebps.file('style.css', epubCss(opts));
+
+var bookTitle = opts.title || parsed.title || '無題';
+var bookAuthor = opts.author || parsed.author || '';
+
+var titleBody = '<div class="titlepage"><h1>' + escHtml(bookTitle) + '</h1>' +
+(bookAuthor? '<p class="author">' + escHtml(bookAuthor) + '</p>': '') + '</div>';
+oebps.file('title.xhtml', chapterXhtml(bookTitle, titleBody, opts.vertical));
+
+var manifest = [
+'<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav" />',
+'<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml" />',
+'<item id="css" href="style.css" media-type="text/css" />',
+'<item id="title" href="title.xhtml" media-type="application/xhtml+xml" />'
+];
+var spine = ['<itemref idref="title" />'];
+var coverMeta = '';
+var coverGuide = '';
+var hasCover = false;
+if (cover && cover.blob) {
+hasCover = true;
+var coverFile = 'images/cover.' + cover.ext;
+oebps.file(coverFile, cover.blob);
+// The cover IMAGE carries id="cover" — not "cover-image", and
+// not the cover page. The previous build had it the other way
+// round (image id="cover-image", page id="cover"), so any reader
+// that finds the cover by looking up the manifest item whose id
+// is "cover" — a common shortcut in small embedded EPUB parsers
+// like the Xteink stock firmware's, alongside readers that only
+// follow the EPUB2 meta — landed on the XHTML page, failed to
+// decode it as an image, and fell back to the generic EPUB icon
+// the user photographed. Now every lookup path leads to the
+// image: EPUB3 properties="cover-image" on the image item, the
+// EPUB2 <meta name="cover" content="cover"> pointing at that
+// same id, and the <guide> reference below pointing at the
+// cover page (whose <img> is marked up as the cover for
+// HTML-scrape fallbacks).
+manifest.push('<item id="cover" href="' + coverFile + '" media-type="' + cover.mime + '" properties="cover-image" />');
+manifest.push('<item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml" />');
+var coverBody = '<section epub:type="cover" style="text-align:center;margin:0;padding:0;"><img id="cover-image" src="' + coverFile + '" alt="' + escHtml(bookTitle) + '" style="max-width:100%;height:auto;" /></section>';
+oebps.file('cover.xhtml', chapterXhtml(bookTitle, coverBody, false));
+spine.unshift('<itemref idref="cover-page" />');
+coverMeta = '<meta name="cover" content="cover" />\n';
+coverGuide = '<guide>\n<reference type="cover" title="表紙" href="cover.xhtml" />\n</guide>\n';
+}
+var navItems = ['<li><a href="title.xhtml">' + escHtml(bookTitle) + '</a></li>'];
+var ncxPoints = [{
+id: 'nav-0', label: bookTitle, src: 'title.xhtml'
+}];
+if (hasCover) {
+navItems.unshift('<li><a href="cover.xhtml">表紙</a></li>');
+ncxPoints.unshift({ id: 'nav-cover', label: '表紙', src: 'cover.xhtml'});
+}
+
+parsed.chapters.forEach(function (ch, i) {
+var id = 'chap' + (i + 1);
+var file = id + '.xhtml';
+oebps.file(file, chapterXhtml(ch.label || bookTitle, ch.html, opts.vertical));
+manifest.push('<item id="' + id + '" href="' + file + '" media-type="application/xhtml+xml" />');
+spine.push('<itemref idref="' + id + '" />');
+navItems.push('<li><a href="' + file + '">' + escHtml(ch.label) + '</a></li>');
+ncxPoints.push({ id: 'nav-' + (i + 1), label: ch.label, src: file});
+});
+
+var modified = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+var opf = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+'<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0" xml:lang="ja">\n' +
+'<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n' +
+'<dc:identifier id="bookid">urn:uuid:' + uuid() + '</dc:identifier>\n' +
+'<dc:title>' + escHtml(bookTitle) + '</dc:title>\n' +
+(bookAuthor? '<dc:creator>' + escHtml(bookAuthor) + '</dc:creator>\n': '') +
+'<dc:language>ja</dc:language>\n' +
+'<meta property="dcterms:modified">' + modified + '</meta>\n' +
+coverMeta +
+'<meta property="primary-writing-mode">' + (opts.vertical? 'vertical-rl': 'horizontal-lr') + '</meta>\n' +
+'</metadata>\n<manifest>\n' + manifest.join('\n') + '\n</manifest>\n' +
+'<spine toc="ncx" page-progression-direction="' + (opts.vertical? 'rtl': 'ltr') + '">\n' + spine.join('\n') + '\n</spine>\n' + coverGuide + '</package>\n';
+oebps.file('content.opf', opf);
+
+var nav = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+'<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="ja" lang="ja">\n' +
+'<head><title>目次</title></head>\n<body>\n<nav epub:type="toc" id="toc"><h1>目次</h1><ol>\n' +
+navItems.join('\n') + '\n</ol></nav>\n</body>\n</html>\n';
+oebps.file('nav.xhtml', nav);
+
+var ncxBody = ncxPoints.map(function (p, i) {
+return '<navPoint id="' + p.id + '" playOrder="' + (i + 1) + '"><navLabel><text>' +
+escHtml(p.label) + '</text></navLabel><content src="' + p.src + '" /></navPoint>';
+}).join('\n');
+var ncx = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+'<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="ja">\n' +
+'<head><meta name="dtb:depth" content="1" /></head>\n' +
+'<docTitle><text>' + escHtml(bookTitle) + '</text></docTitle>\n<navMap>\n' + ncxBody + '\n</navMap>\n</ncx>\n';
+oebps.file('toc.ncx', ncx);
+
+return zip.generateAsync({ type: 'blob', mimeType: 'application/epub+zip', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+}
+
+/* ================= ui wiring ================= */
+function currentOpts() {
+return {
+title: $('titleInput').value.replace(/^\s+|\s+$/g, ''),
+author: $('authorInput').value.replace(/^\s+|\s+$/g, ''),
+keepRuby: $('rubySelect').value === '1',
+vertical: $('directionSelect').value === 'vertical',
+fontSize: $('fontSizeSelect').value,
+lineHeight: $('lineHeightSelect').value,
+coverMode: $('coverSelect') ? $('coverSelect').value : 'auto'
+};
+}
+
+function reparse() {
+if (!state.raw) return;
+var opts = currentOpts();
+state.parsed = parseAozora(state.raw, opts.keepRuby);
+renderPreview(opts);
+updateFileInfo();
+updateCoverPreview();
+hideDownload();
+}
+
+function updateFileInfo() {
+var p = state.parsed;
+if (!p) return;
+$('fileInfo').innerHTML =
+'<span class="fname">' + escHtml(state.sourceName) + '</span><br />' +
+'<span class="fmeta">『' + escHtml(p.title || '無題') + '』' +
+(p.author? '　' + escHtml(p.author): '') +
+'　／　約' + p.charCount.toLocaleString('ja-JP') + '字　／　' + p.chapters.length + '章</span>';
+$('fileInfo').classList.add('show');
+}
+
+function renderPreview(opts) {
+var pv = $('preview');
+pv.className = 'preview' + (opts.vertical? ' vertical': ' horizontal');
+// Inline as well as by class, like fontSize/lineHeight below: the
+// class rule alone left the preview at the mercy of the stylesheet
+// cascade, and the setting must be visible here before the EPUB
+// is even generated.
+pv.style.writingMode = opts.vertical? 'vertical-rl': 'horizontal-tb';
+pv.style.fontSize = opts.fontSize + '%';
+pv.style.lineHeight = opts.lineHeight;
+var html = '';
+state.parsed.chapters.slice(0, 2).forEach(function (ch, i) {
+if (i > 0) html += '<p class="pagebreak-note">― 改ページ ―</p>';
+html += ch.html;
+});
+pv.innerHTML = html;
+// Trim long previews to the first ~14 blocks for speed
+while (pv.children.length > 14) pv.removeChild(pv.lastChild);
+// Always reopen at the beginning of the text (in vertical-rl the
+// start is the right end, which is scroll position 0); without this
+// a second file could inherit the previous preview's scroll offset.
+pv.scrollLeft = 0;
+pv.scrollTop = 0;
+$('previewWrap').classList.add('show');
+}
+
+function hideDownload() {
+$('downloadBtn').style.display = 'none';
+$('dlNote').textContent = '';
+}
+
+function setLoaded(rawText, sourceName) {
+state.raw = rawText;
+state.sourceName = sourceName;
+// Fill the settings fields from the text, then show them.
+var first = parseAozora(rawText, true);
+$('titleInput').value = first.title || '';
+$('authorInput').value = first.author || '';
+$('settings').classList.add('show');
+$('actions').classList.add('show');
+reparse();
+}
+
+['rubySelect', 'directionSelect', 'fontSizeSelect', 'lineHeightSelect'].forEach(function (id) {
+$(id).addEventListener('change', function () { reparse();});
+});
+['titleInput', 'authorInput'].forEach(function (id) {
+$(id).addEventListener('input', function () { hideDownload(); updateCoverPreview();});
+});
+if ($('coverSelect')) {
+$('coverSelect').addEventListener('change', function () { updateCoverPreview(); hideDownload(); });
+}
+if (document.fonts && document.fonts.ready) {
+document.fonts.ready.then(function () { if (state.raw) updateCoverPreview(); });
+}
+if ($('coverUploadBtn')) {
+$('coverUploadBtn').addEventListener('click', function () { $('coverFileInput').click(); });
+$('coverFileInput').addEventListener('change', function () {
+var f = $('coverFileInput').files && $('coverFileInput').files[0];
+$('coverFileInput').value = '';
+if (!f) return;
+if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) {
+showMsg('表紙画像は JPG / PNG / WebP の画像ファイルを選んでください。', 'error');
+return;
+}
+clearMsg();
+// Embed the uploaded cover as a baseline JPEG, whatever format
+// it arrived in, capped at 800x1200. Small reader firmware
+// (Xteink stock included) decodes JPEG/PNG only — a WebP cover
+// embedded as-is is undecodable there and the library falls back
+// to the generic icon — and an oversized phone photo can exceed
+// what its JPEG decoder handles. The preview switches to the
+// converted blob so what is previewed is what gets embedded.
+function storeCover(blob) {
+if (state.coverUrl) URL.revokeObjectURL(state.coverUrl);
+state.coverBlob = blob;
+state.coverExt = 'jpg';
+state.coverMime = 'image/jpeg';
+state.coverUrl = URL.createObjectURL(blob);
+$('coverFileName').textContent = f.name;
+updateCoverPreview();
+hideDownload();
+}
+function storeRawFallback() {
+if (/image\/(jpeg|png)/.test(f.type) || /\.(jpe?g|png)$/i.test(f.name)) {
+if (state.coverUrl) URL.revokeObjectURL(state.coverUrl);
+state.coverBlob = f;
+state.coverMime = /\.png$/i.test(f.name) || f.type === 'image/png'? 'image/png': 'image/jpeg';
+state.coverExt = state.coverMime === 'image/png'? 'png': 'jpg';
+state.coverUrl = URL.createObjectURL(f);
+$('coverFileName').textContent = f.name;
+updateCoverPreview();
+hideDownload();
+} else {
+showMsg('表紙画像の変換に失敗しました。JPG または PNG の画像で試してください。', 'error');
+}
+}
+var tmpUrl = URL.createObjectURL(f);
+var img = new Image();
+img.onload = function () {
+try {
+var scale = Math.min(1, 800 / img.naturalWidth, 1200 / img.naturalHeight);
+var w = Math.max(1, Math.round(img.naturalWidth * scale));
+var h = Math.max(1, Math.round(img.naturalHeight * scale));
+var c = document.createElement('canvas');
+c.width = w; c.height = h;
+var ctx = c.getContext('2d');
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(0, 0, w, h);
+ctx.drawImage(img, 0, 0, w, h);
+URL.revokeObjectURL(tmpUrl);
+if (c.toBlob) c.toBlob(function (b) { b ? storeCover(b) : storeRawFallback(); }, 'image/jpeg', 0.92);
+else storeCover(dataURLtoBlob(c.toDataURL('image/jpeg', 0.92)));
+} catch (e) {
+URL.revokeObjectURL(tmpUrl);
+storeRawFallback();
+}
+};
+img.onerror = function () {
+URL.revokeObjectURL(tmpUrl);
+showMsg('表紙画像を読み込めませんでした。別の画像で試してください。', 'error');
+};
+img.src = tmpUrl;
+});
+}
+
+function handleFile(file) {
+clearMsg();
+if (!file) return;
+var name = file.name || '';
+if (/\.zip$/i.test(name)) {
+if (typeof JSZip === 'undefined') {
+showMsg('ZIP読み込み用のライブラリを読み込めませんでした。通信環境を確認して、ページを再読み込みしてください。', 'error');
+return;
+}
+file.arrayBuffer().then(function (buf) {
+return JSZip.loadAsync(buf);
+}).then(function (zip) {
+var txtFiles = [];
+zip.forEach(function (path, entry) {
+if (!entry.dir && /\.txt$/i.test(path) && path.indexOf('__MACOSX') < 0) txtFiles.push(entry);
+});
+if (txtFiles.length === 0) throw new Error('ZIPの中に.txt ファイルが見つかりませんでした。');
+// Prefer the largest text file (the ruby version is usually the bigger one)
+var sizes = txtFiles.map(function (e) { return e._data? e._data.uncompressedSize || 0: 0;});
+var best = txtFiles[sizes.indexOf(Math.max.apply(null, sizes))];
+return best.async('arraybuffer').then(function (buf) {
+setLoaded(decodeText(buf), name + '（' + best.name + '）');
+});
+}).catch(function (err) {
+showMsg('ZIPの読み込みに失敗しました：' + err.message, 'error');
+});
+} else if (/\.txt$/i.test(name) || file.type === 'text/plain') {
+file.arrayBuffer().then(function (buf) {
+setLoaded(decodeText(buf), name);
+}).catch(function () {
+showMsg('ファイルの読み込みに失敗しました。', 'error');
+});
+} else {
+showMsg('対応形式は.txt または.zip です。青空文庫の「テキストファイル」を選んでください。', 'error');
+}
+}
+
+dropEl.addEventListener('click', function () { fileInput.click();});
+dropEl.addEventListener('keydown', function (e) {
+if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click();}
+});
+fileInput.addEventListener('change', function () {
+handleFile(fileInput.files[0]);
+fileInput.value = '';
+});
+['dragenter', 'dragover'].forEach(function (ev) {
+dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add('dragging');});
+});
+['dragleave', 'drop'].forEach(function (ev) {
+dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.remove('dragging');});
+});
+dropEl.addEventListener('drop', function (e) {
+var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+handleFile(f);
+});
+
+var lastUrl = null;
+$('convertBtn').addEventListener('click', function () {
+clearMsg();
+if (!state.parsed) { showMsg('先にテキストファイルを読み込んでください。', 'error'); return;}
+if (typeof JSZip === 'undefined') {
+showMsg('EPUB作成用のライブラリを読み込めませんでした。通信環境を確認して、ページを再読み込みしてください。', 'error');
+return;
+}
+var opts = currentOpts();
+var btn = $('convertBtn');
+btn.disabled = true;
+btn.textContent = '作成中…';
+function prepareCover() {
+if (opts.coverMode === 'none') return Promise.resolve(null);
+if (opts.coverMode === 'upload') {
+if (!state.coverBlob) { showMsg('表紙画像が選ばれていません。「表紙画像を選ぶ」から画像を選ぶか、表紙を「自動で作る」に変えてください。', 'error'); return Promise.reject(new Error('no-cover')); }
+return Promise.resolve({ blob: state.coverBlob, ext: state.coverExt, mime: state.coverMime });
+}
+var bt = opts.title || state.parsed.title || '無題';
+var ba = opts.author || state.parsed.author || '';
+// Wait briefly for the Mincho webfont so the cover uses it
+var fontReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+return fontReady.then(function () { return generateAutoCoverBlob(bt, ba); }).then(function (b) { return { blob: b, ext: 'jpg', mime: 'image/jpeg' }; });
+}
+prepareCover().then(function (cover) {
+if (!cover && opts.coverMode !== 'none') return null;
+return buildEpub(state.parsed, opts, cover);
+}).then(function (blob) {
+if (!blob) { btn.disabled = false; btn.textContent = 'EPUBを作成する'; return; }
+if (lastUrl) URL.revokeObjectURL(lastUrl);
+lastUrl = URL.createObjectURL(blob);
+var title = opts.title || state.parsed.title || 'aozora';
+var safe = title.replace(/[\\/:*?"<>|\s]+/g, '_');
+var dl = $('downloadBtn');
+dl.href = lastUrl;
+dl.setAttribute('download', safe + '.epub');
+dl.style.display = 'inline-flex';
+$('dlNote').textContent = '『' + title + '』 ' + Math.max(1, Math.round(blob.size / 1024)).toLocaleString('ja-JP') + ' KB';
+showMsg('EPUBを作成しました。ダウンロードボタンから保存してください。', 'ok');
+}).catch(function (err) {
+if (err && err.message === 'no-cover') return;
+showMsg('EPUBの作成に失敗しました：' + err.message, 'error');
+}).finally(function () {
+btn.disabled = false;
+btn.textContent = 'EPUBを作成する';
+});
+});
+</script>
+</body>
+</html>
