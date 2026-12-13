@@ -92,32 +92,43 @@ body { line-break: strict;}
 
 /* ---------- hero ---------- */
 .hero { padding: 88px 0 64px; text-align: center;}
+/* Title and lead live in ONE shared block (.hero-head). The block
+   shrinks to whichever of the two is wider (width: fit-content),
+   is centred on the page with margin: 0 auto, and the text inside
+   both children is left-aligned — so the title and the lead always
+   share the same left edge at any viewport width. Previously each
+   was its own fit-content block centred independently, so when the
+   lead was the wider of the two (narrower screens) its left edge
+   stuck out to the left of the title's. The children therefore
+   carry no width or auto margins of their own any more: they
+   simply fill the shared block. */
+.hero-head {
+width: fit-content;
+max-width: 100%;
+margin: 0 auto;
+text-align: left;
+}
 .hero h1 {
 font-weight: 700;
 font-size: clamp(38px, 7vw, 64px);
 line-height: 1.18;
 letter-spacing: -0.02em;
-margin: 0 auto 20px;
-/* Shrink the heading block to its longest line and centre that
-   block on the page, while the text inside stays left-aligned —
-   so the three lines share one left edge instead of each line
-   being centred on its own (which made the block look off-centre
-   because the lines differ in length). */
-width: fit-content;
-max-width: 100%;
+margin: 0 0 20px;
 text-align: left;
 }
-/* On narrow screens the first two parts no longer fit side by side:
-   fit-content then sizes the block to that unwrapped line, so the
-   block fills the whole width, margin: auto has nothing to centre,
-   and the left-aligned lines sit flush with the left edge — the
-   off-centre look in the user's screenshot. min-content instead
-   sizes the block to its longest unbreakable part
-   (EPUBに変換する。): the parts wrap onto their own lines and the
-   narrower block is centred on the page, while the lines inside
-   keep their shared left edge. */
+/* On narrow screens the title's first two parts no longer fit
+   side by side: fit-content then sizes the shared block to that
+   unwrapped line, so the block fills the whole width, margin:
+   auto has nothing to centre, and the left-aligned lines sit
+   flush with the left edge — the off-centre look in the user's
+   screenshot. min-content instead sizes the block to its longest
+   unbreakable unit (the title's EPUBに変換する。 part, or the
+   lead's longest nowrap line, whichever is larger): the title
+   parts wrap onto their own lines and the narrower block is
+   centred on the page, while every line inside keeps the shared
+   left edge. */
 @media (max-width: 480px) {
-.hero h1 { width: min-content;}
+.hero-head { width: min-content;}
 /* Mobile only: a slightly larger headline, and even margins around
    it. The longest unbreakable part (EPUBに変換する。) measures
    about 8.5em of advance, so at 390px wide 40px is the largest size
@@ -138,13 +149,11 @@ background: linear-gradient(92deg, #0090ff 0%, #7d4aff 100%);
 background-clip: text;
 color: transparent;
 }
-.hero p.lead { margin: 0 auto; width: fit-content; max-width: 100%; text-align: left; color: var(--ink-soft); font-size: 19px; line-height: 1.65;}
-/* Responsive line breaks for the lead (subtitle). Like the h1
-   above, the lead block shrinks to its longest line
-   (width: fit-content) and is centred with margin: 0 auto, while
-   the text inside is left-aligned (text-align: left), so the
-   lines share one left edge and the block as a whole sits in the
-   middle of the page. The lead is split
+.hero p.lead { margin: 0; text-align: left; color: var(--ink-soft); font-size: 19px; line-height: 1.65;}
+/* Responsive line breaks for the lead (subtitle). The lead takes
+   its width from the shared .hero-head block above (centred, with
+   the text inside left-aligned), so its lines start at exactly
+   the same left edge as the title's. The lead is split
    into phrase units: .line-pc is a line of its own on wide screens
    but flows inline on narrow ones, and .line-sp is the opposite.
    PC (over 620px):
@@ -433,8 +442,10 @@ footer .copyright a:hover { color: var(--accent-strong);}
 <body>
 <div class="wrap">
 <header class="hero">
+<div class="hero-head">
 <h1><span class="h-part">青空文庫の</span><span class="h-part">テキストを、</span><br /><span class="h-part"><span class="accent">EPUB</span>に変換する。</span></h1>
 <p class="lead"><span class="sline"><span class="line-sp">青空文庫の<span class="nb">テキストファイル</span>を<span class="nb">アップロード</span></span>するだけで、<span class="line-pc">縦書きのEPUBを作成します。</span></span><span class="sline"><span class="line-sp"><span class="nb">電子書籍リーダー</span>やXteinkなどの<span class="nb">E Ink</span>端末で、</span>紙の本のように読めます。</span></p>
+</div>
 
 <div class="formats" aria-label="対応形式">
 <span>.txt /.zip 対応</span>
