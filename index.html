@@ -97,7 +97,40 @@ font-weight: 700;
 font-size: clamp(38px, 7vw, 64px);
 line-height: 1.18;
 letter-spacing: -0.02em;
-margin: 0 0 20px;
+margin: 0 auto 20px;
+/* Shrink the heading block to its longest line and centre that
+   block on the page, while the text inside stays left-aligned —
+   so the three lines share one left edge instead of each line
+   being centred on its own (which made the block look off-centre
+   because the lines differ in length). */
+width: fit-content;
+max-width: 100%;
+text-align: left;
+}
+/* On narrow screens the first two parts no longer fit side by side:
+   fit-content then sizes the block to that unwrapped line, so the
+   block fills the whole width, margin: auto has nothing to centre,
+   and the left-aligned lines sit flush with the left edge — the
+   off-centre look in the user's screenshot. min-content instead
+   sizes the block to its longest unbreakable part
+   (EPUBに変換する。): the parts wrap onto their own lines and the
+   narrower block is centred on the page, while the lines inside
+   keep their shared left edge. */
+@media (max-width: 480px) {
+.hero h1 { width: min-content;}
+/* Mobile only: a slightly larger headline, and even margins around
+   it. The longest unbreakable part (EPUBに変換する。) measures
+   about 8.5em of advance, so at 390px wide 40px is the largest size
+   that still fits the 346px content box (390 − 2×22 padding) on
+   one line — no wrap, and テキスト stays whole on its own line.
+   Sizing in vw keeps that same fit proportionally on narrower
+   phones instead of overflowing them. The centred block then sits
+   about 25px from each screen edge, so the hero's top padding is
+   cut from 88px to 22px — the same value as the .wrap side
+   padding — and the space above the headline matches the space
+   beside it instead of dwarfing it. Desktop is untouched. */
+.hero { padding-top: 22px;}
+.hero h1 { font-size: clamp(30px, 10.26vw, 40px);}
 }
 .hero h1 .accent {
 background: linear-gradient(92deg, #0090ff 0%, #7d4aff 100%);
@@ -105,7 +138,41 @@ background: linear-gradient(92deg, #0090ff 0%, #7d4aff 100%);
 background-clip: text;
 color: transparent;
 }
-.hero p.lead { margin: 0 auto; max-width: 640px; color: var(--ink-soft); font-size: 19px; line-height: 1.65;}
+.hero p.lead { margin: 0 auto; width: fit-content; max-width: 100%; text-align: left; color: var(--ink-soft); font-size: 19px; line-height: 1.65;}
+/* Responsive line breaks for the lead (subtitle). Like the h1
+   above, the lead block shrinks to its longest line
+   (width: fit-content) and is centred with margin: 0 auto, while
+   the text inside is left-aligned (text-align: left), so the
+   lines share one left edge and the block as a whole sits in the
+   middle of the page. The lead is split
+   into phrase units: .line-pc is a line of its own on wide screens
+   but flows inline on narrow ones, and .line-sp is the opposite.
+   PC (over 620px):
+     青空文庫のテキストファイルをアップロードするだけで、
+     縦書きのEPUBを作成します。
+     電子書籍リーダーやXteinkなどのE Ink端末で、紙の本のように読めます。
+   Mobile (620px and under):
+     青空文庫のテキストファイルをアップロード
+     するだけで、縦書きのEPUBを作成します。
+     電子書籍リーダーやXteinkなどのE Ink端末で、
+     紙の本のように読めます。
+   On mobile the lead is set smaller and each intended line is
+   kept on a single line (nowrap on the .sline blocks), so no
+   line wraps mid-phrase — 作成します or 端末 never split.
+   The mobile size is viewport-proportional (4vw, capped at
+   16px): the longest mobile line (電子書籍リーダーやXteink
+   などのE Ink端末で、, about 21.4em wide) then fits the
+   content box (viewport − 44px of .wrap padding) at every
+   phone width, instead of overflowing on narrower phones.
+   PC keeps the original 19px size and its three lines. */
+.hero p.lead .line-pc { display: block;}
+.hero p.lead .line-sp { display: inline;}
+@media (max-width: 620px) {
+.hero p.lead { font-size: clamp(11px, 4vw, 16px);}
+.hero p.lead .sline { white-space: nowrap;}
+.hero p.lead .line-pc { display: inline;}
+.hero p.lead .line-sp { display: block;}
+}
 .hero .formats { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;}
 .hero .formats span {
 font-size: 13px; color: var(--ink-soft);
@@ -367,7 +434,7 @@ footer .copyright a:hover { color: var(--accent-strong);}
 <div class="wrap">
 <header class="hero">
 <h1><span class="h-part">青空文庫の</span><span class="h-part">テキストを、</span><br /><span class="h-part"><span class="accent">EPUB</span>に変換する。</span></h1>
-<p class="lead"><span class="sline">青空文庫の<span class="nb">テキストファイル</span>を<span class="nb">アップロード</span>するだけで、縦書きのEPUBを作成します。</span><span class="sline"><span class="nb">電子書籍リーダー</span>やXteinkなどの<span class="nb">E Ink</span>端末で、紙の本のように読めます。</span></p>
+<p class="lead"><span class="sline"><span class="line-sp">青空文庫の<span class="nb">テキストファイル</span>を<span class="nb">アップロード</span></span>するだけで、<span class="line-pc">縦書きのEPUBを作成します。</span></span><span class="sline"><span class="line-sp"><span class="nb">電子書籍リーダー</span>やXteinkなどの<span class="nb">E Ink</span>端末で、</span>紙の本のように読めます。</span></p>
 
 <div class="formats" aria-label="対応形式">
 <span>.txt /.zip 対応</span>
@@ -500,7 +567,7 @@ footer .copyright a:hover { color: var(--accent-strong);}
 </main>
 
 <footer>
-<p><span class="sline">変換はすべてこのページ（<span class="nb">ブラウザ</span>）の中で行われ、<span class="nb">アップロード</span>したファイルが外部に送信されることはありません。</span><span class="sline"><a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文庫</a>の作品は各作品の利用条件に従ってご利用ください。</span></p>
+<p><span class="sline">変換はすべてこのページ（<span class="nb">ブラウザ</span>）の中で行われ、</span><span class="sline"><span class="nb">アップロード</span>したファイルが外部に送信されることはありません。</span><span class="sline"><a href="https://www.aozora.gr.jp/" target="_blank" rel="noopener">青空文庫</a>の作品は各作品の利用条件に従ってご利用ください。</span></p>
 <p class="copyright">© <a href="https://note.com/xteinknote" target="_blank" rel="noopener">Xteink Note</a></p>
 </footer>
 </div>
