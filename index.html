@@ -71,22 +71,18 @@ line-height: 1.6;
 .mincho { font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;}
 
 /* ---------- line-break care ---------- */
-/* Each sentence sits on its own .sline block, so a new line starts
-   after 。. Inside a sentence the text wraps the standard Japanese
-   way — a break may fall between any two characters, so every line
-   fills right up to the edge (no early breaks, no ragged gaps at
-   the right). The one exception is .nb: a short compound noun that
-   must never be split across lines (テキストファイル, 文字サイズ,
-   ...). Step 3's paragraph deliberately uses no .nb at all: its
-   long units (E Inkリーダー, スマホ・タブレット) forced early
-   breaks and wide right-side gaps at phone width, so it wraps
-   fully naturally instead. line-break: strict keeps the kinsoku
-   rules. */
+/* Natural browser wrapping throughout (the wallpaper maker's final
+   form): no nowrap chunks (.nb), no per-sentence line breaks
+   (.sline), and no balanced line lengths — every paragraph packs
+   greedily to the right edge. The spans stay in the markup but are
+   inert. Only the kinsoku rules remain (line-break: strict keeps
+   。、etc. off line starts), plus the hero lead's intended line
+   breaks (.hero p.lead .sline stays block). */
 body { line-break: strict;}
-.sline { display: block;}
-.nb { white-space: nowrap;}
+.sline { display: inline;}
+.nb { white-space: normal;}
+.hero p.lead .sline { display: block;}
 .hero h1 .h-part { display: inline-block; white-space: nowrap;}
-.hero h1, section.info > h2 { text-wrap: balance;}
 
 .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px;}
 
@@ -182,12 +178,6 @@ color: transparent;
 .hero p.lead .line-pc { display: inline;}
 .hero p.lead .line-sp { display: block;}
 }
-.hero .formats { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;}
-.hero .formats span {
-font-size: 13px; color: var(--ink-soft);
-border-radius: 999px; padding: 5px 14px;
-background: var(--accent-tint);
-}
 
 .book-demo {
 margin: 52px auto 0; max-width: 600px;
@@ -253,13 +243,13 @@ transition: background.15s ease, border-color.15s ease;
 }
 .btn:hover { border-color: var(--accent); color: var(--accent-strong);}
 .btn.primary {
-background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+background: linear-gradient(92deg, #0090ff 0%, #7d4aff 100%); border-color: transparent; color: #ffffff;
 font-weight: 500; font-size: 17px; padding: 12px 32px;
 }
-.btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink);}
-.btn.primary:disabled { opacity:.45; cursor: not-allowed;}
-.btn.download { background: var(--dl-bg); border-color: var(--dl-bg); color: var(--dl-ink); font-weight: 500; font-size: 16px; padding: 12px 28px;}
-.btn.download:hover { color: var(--dl-ink); opacity:.88;}
+.btn.primary:hover { color: #ffffff; opacity:.88;}
+.btn.primary:disabled { background: var(--dl-bg); border-color: var(--dl-bg); color: var(--dl-ink); opacity:.45; cursor: not-allowed;}
+.btn.download { background: linear-gradient(92deg, #0090ff 0%, #7d4aff 100%); border-color: transparent; color: #ffffff; font-weight: 500; font-size: 16px; padding: 12px 28px;}
+.btn.download:hover { color: #ffffff; opacity:.88;}
 
 .fileinfo {
 display: none; margin-top: 18px; padding: 14px 18px;
@@ -291,7 +281,6 @@ background: var(--panel); border: 1px solid var(--line);
 border-radius: 14px; padding: 10px 14px; min-height: 3rem;
 }
 .field input:focus,.field select:focus { border-color: var(--accent); outline: none;}
-.field .hint { display: block; font-size: 12.5px; color: var(--ink-faint); line-height: 1.55; margin-top: 7px;}
 .cover-block { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 22px;}
 .cover-block .field > span { font-weight: 600; color: var(--ink); font-size: 15px;}
 .cover-layout { display: flex; gap: 20px; align-items: flex-start; margin-top: 14px;}
@@ -308,12 +297,58 @@ box-shadow: 0 6px 20px rgba(0,0,0,.08);
 .cover-side p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.65; color: var(--ink-soft);}
 .cover-upload-btn { margin-top: 4px;}
 .cover-file-name { font-size: 13px; color: var(--ink-soft); margin-top: 8px; word-break: break-all;}
-.ruby-note {
-margin: 20px 0 0; padding: 14px 18px;
-background: var(--accent-tint); border-radius: 14px;
-font-size: 13.5px; line-height: 1.65; color: var(--ink-soft);
+/* Label row with an info button: the button keeps a 44px tap area
+   while its negative margins keep the label row the same height as
+   the plain labels, so the selects stay aligned. */
+.field > span.field-label { display: flex; align-items: center;}
+.info-btn {
+appearance: none; border: none; background: transparent; color: var(--accent);
+width: 44px; height: 44px; min-height: 44px; padding: 0;
+margin: -11px 0 -11px -8px;
+display: inline-flex; align-items: center; justify-content: center;
+border-radius: 50%; cursor: pointer; flex: none;
+-webkit-tap-highlight-color: transparent;
+transition: background.15s ease;
 }
-.ruby-note strong { color: var(--ink); font-weight: 600;}
+.info-btn:hover { background: var(--accent-tint);}
+.info-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;}
+
+/* ---------- setting info dialog ---------- */
+.info-dialog {
+border: none; padding: 0; background: transparent; color: var(--ink);
+width: min(560px, calc(100vw - 40px));
+}
+.info-dialog::backdrop { background: rgba(0, 0, 0,.45);}
+.info-card {
+position: relative;
+background: var(--panel);
+border-radius: 24px;
+box-shadow: var(--shadow);
+padding: 30px 30px 26px;
+padding-bottom: max(26px, env(safe-area-inset-bottom, 0px));
+max-height: calc(100dvh - 48px);
+overflow-y: auto;
+text-align: left;
+}
+@media (max-width: 620px) {
+.info-dialog { width: calc(100vw - 32px);}
+.info-card { padding: 26px 22px 22px; padding-bottom: max(22px, env(safe-area-inset-bottom, 0px));}
+}
+.info-dialog[open] .info-card { animation: info-in.18s ease;}
+@keyframes info-in {
+from { opacity: 0; transform: translateY(8px) scale(.98);}
+to { opacity: 1; transform: none;}
+}
+@media (prefers-reduced-motion: reduce) {
+.info-dialog[open] .info-card { animation: none;}
+}
+.info-card h2 {
+font-size: 22px; font-weight: 700; letter-spacing: -0.01em;
+margin: 0 0 12px;
+}
+.info-card p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.65; color: var(--ink-soft);}
+.info-card p:last-of-type { margin-bottom: 0;}
+.btn.info-ok { width: 100%; margin-top: 16px;}
 
 .preview-wrap { display: none; margin-top: 30px;}
 .preview-wrap.show { display: block;}
@@ -447,12 +482,6 @@ footer .copyright a:hover { color: var(--accent-strong);}
 <p class="lead"><span class="sline"><span class="line-sp">青空文庫の<span class="nb">テキストファイル</span>を<span class="nb">アップロード</span></span>するだけで、<span class="line-pc">縦書きのEPUBを作成します。</span></span><span class="sline"><span class="line-sp"><span class="nb">電子書籍リーダー</span>やXteinkなどの<span class="nb">E Ink</span>端末で、</span>紙の本のように読めます。</span></p>
 </div>
 
-<div class="formats" aria-label="対応形式">
-<span>.txt /.zip 対応</span>
-<span>Shift_JIS 自動判定</span>
-<span>ルビ対応</span>
-<span>インストール不要</span>
-</div>
 <figure class="book-demo" aria-label="変換後の表示イメージ">
 <div class="demo-text mincho" aria-hidden="true">
 <p>メロスは激怒した。必ず、かの<ruby>邪智暴虐<rt>じゃちぼうぎゃく</rt></ruby>の王を除かなければならぬと決意した。メロスには政治がわからぬ。メロスは、村の牧人である。笛を吹き、羊と遊んで暮して来た。けれども邪悪に対しては、人一倍に敏感であった。きょう未明メロスは村を出発し、野を越え山越え、十里はなれた此のシラクスの市にやって来た。</p>
@@ -482,14 +511,14 @@ footer .copyright a:hover { color: var(--accent-strong);}
 <div class="settings-grid">
 <label class="field"><span>タイトル</span><input type="text" id="titleInput" autocomplete="off" /></label>
 <label class="field"><span>著者</span><input type="text" id="authorInput" autocomplete="off" /></label>
-<label class="field"><span>ルビ</span><select id="rubySelect">
-<option value="1" selected>つける（元のテキストのルビを使用）</option>
-<option value="0">つけない（すべて削除）</option>
-</select></label>
-<label class="field"><span>組方向</span><select id="directionSelect">
+<div class="field"><span class="field-label"><label for="rubySelect">ルビ</label><button class="info-btn" id="rubyInfoBtn" type="button" aria-haspopup="dialog" aria-label="ルビの説明を開く"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8.25" stroke="currentColor" stroke-width="1.6" /><circle cx="10" cy="6.1" r="1.15" fill="currentColor" /><path d="M10 9.3v4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button></span><select id="rubySelect">
+<option value="1" selected>つける</option>
+<option value="0">つけない</option>
+</select></div>
+<div class="field"><span class="field-label"><label for="directionSelect">組方向</label><button class="info-btn" id="directionInfoBtn" type="button" aria-haspopup="dialog" aria-label="組方向の説明を開く"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8.25" stroke="currentColor" stroke-width="1.6" /><circle cx="10" cy="6.1" r="1.15" fill="currentColor" /><path d="M10 9.3v4.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button></span><select id="directionSelect">
 <option value="vertical" selected>縦書き</option>
 <option value="horizontal">横書き</option>
-</select></label>
+</select></div>
 <label class="field"><span>文字サイズ</span><select id="fontSizeSelect">
 <option value="100" selected>標準</option>
 <option value="112">大きめ</option>
@@ -503,8 +532,8 @@ footer .copyright a:hover { color: var(--accent-strong);}
 </div>
 <div class="cover-block">
 <label class="field"><span>表紙</span><select id="coverSelect">
-<option value="auto" selected>自動で作る（タイトル・著者名）</option>
-<option value="upload">画像をアップロードする</option>
+<option value="auto" selected>自動で作る</option>
+<option value="upload">画像をアップロード</option>
 <option value="none">表紙なし</option>
 </select></label>
 <div class="cover-layout" id="coverLayout">
@@ -529,8 +558,6 @@ footer .copyright a:hover { color: var(--accent-strong);}
 </div>
 </div>
 </div>
-<p class="ruby-note"><strong>ルビについて：</strong>ルビは元のテキストについているものを使います（ルビのない言葉へ新たにつけることはできません）。ふりがなとして表示されるかは読む端末側の対応によります。Xteinkでは<span class="nb">XT Licorice</span>（X4 Pro / Classic）がルビ表示に対応しています。X3・初代X4の純正ファームでは、読みは本文の中に平文で表示されます。</p>
-<p class="ruby-note"><strong>組方向について：</strong>選んだ組方向（縦書き／横書き）はEPUBファイルの中に明記されます。ただし、読む端末やアプリに組方向の設定がある場合は、そちらが優先されてこの設定どおりに表示されないことがあります。横書きで作ったのに縦書きで開く場合は、端末側の組方向の設定も合わせて確認してください。</p>
 </div>
 
 <div class="preview-wrap" id="previewWrap">
@@ -574,6 +601,24 @@ footer .copyright a:hover { color: var(--accent-strong);}
 <a class="btn reader-link" href="https://go.sjv.io/Pz5GrN" target="_blank" rel="noopener sponsored">XTEINK を見る ›</a>
 </div>
 </aside>
+
+<dialog class="info-dialog" id="rubyInfoDialog" aria-labelledby="rubyInfoTitle">
+<div class="info-card">
+<h2 id="rubyInfoTitle">ルビについて</h2>
+<p>「つける」を選ぶと、元のテキストについているルビをそのまま使います。「つけない」を選ぶと、ルビはすべて削除されます。ルビのない言葉へ新たにつけることはできません。</p>
+<p>ふりがなとして表示されるかは読む端末側の対応によります。XteinkではXT Licorice（X4 Pro / Classic）がルビ表示に対応しています。X3・初代X4の純正ファームでは、読みは本文の中に平文で表示されます。</p>
+<button class="btn primary info-ok" id="rubyInfoCloseBtn" type="button">閉じる</button>
+</div>
+</dialog>
+
+<dialog class="info-dialog" id="directionInfoDialog" aria-labelledby="directionInfoTitle">
+<div class="info-card">
+<h2 id="directionInfoTitle">組方向について</h2>
+<p>選んだ組方向（縦書き／横書き）はEPUBファイルの中に明記されます。ただし、読む端末やアプリに組方向の設定がある場合は、そちらが優先されてこの設定どおりに表示されないことがあります。</p>
+<p>横書きで作ったのに縦書きで開く場合は、端末側の組方向の設定も合わせて確認してください。</p>
+<button class="btn primary info-ok" id="directionInfoCloseBtn" type="button">閉じる</button>
+</div>
+</dialog>
 
 </main>
 
@@ -1334,6 +1379,37 @@ btn.disabled = false;
 btn.textContent = 'EPUBを作成する';
 });
 });
+
+/* ================= setting info dialogs ================= */
+function wireInfoDialog(btnId, dialogId, closeBtnId) {
+var btn = $(btnId), dialog = $(dialogId);
+if (!btn || !dialog) return;
+btn.addEventListener('click', function () {
+if (typeof dialog.showModal === 'function') dialog.showModal();
+else dialog.setAttribute('open', '');
+document.documentElement.style.overflow = 'hidden';
+$(closeBtnId).focus();
+});
+function closeDialog() {
+if (dialog.open) dialog.close();
+else dialog.removeAttribute('open');
+}
+$(closeBtnId).addEventListener('click', closeDialog);
+// Clicks on the backdrop land on the dialog element itself, outside
+// the card's rectangle.
+dialog.addEventListener('click', function (e) {
+var r = dialog.getBoundingClientRect();
+if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+closeDialog();
+}
+});
+dialog.addEventListener('close', function () {
+document.documentElement.style.overflow = '';
+btn.focus();
+});
+}
+wireInfoDialog('rubyInfoBtn', 'rubyInfoDialog', 'rubyInfoCloseBtn');
+wireInfoDialog('directionInfoBtn', 'directionInfoDialog', 'directionInfoCloseBtn');
 </script>
 </body>
 </html>
